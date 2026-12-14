@@ -40,6 +40,13 @@
     return ar > la ? 'rtl' : 'ltr';
   }
 
+  function dirOf(text) {
+    var t = String(text || '');
+    var ar = (t.match(/[\u0600-\u06FF\u0750-\u077F]/g) || []).length;
+    var la = (t.match(/[A-Za-z]/g) || []).length;
+    return ar > la ? 'rtl' : 'ltr';
+  }
+
   function fmtTime(sec) {
     sec = Math.max(0, sec);
     var m = Math.floor(sec / 60);
@@ -89,7 +96,7 @@
     var qs = exam.questions || [];
     var app = document.createElement('div');
     app.className = 'exam-app';
-    app.setAttribute('dir', detectDir(exam));
+    app.setAttribute('dir', 'ltr');
     root.innerHTML = '';
     root.appendChild(app);
 
@@ -142,8 +149,8 @@
       return '' +
         '<div class="exam-shell">' +
           '<section class="exam-intro">' +
-            (meta.length ? '<p class="exam-kicker">' + esc(meta.join(' \u00B7 ')) + '</p>' : '<p class="exam-kicker">Interactive exam</p>') +
-            '<h1 class="exam-title">' + esc(exam.title || 'Untitled exam') + '</h1>' +
+            (meta.length ? '<p class="exam-kicker" dir="' + dirOf(meta.join(' ')) + '">' + esc(meta.join(' \u00B7 ')) + '</p>' : '<p class="exam-kicker">Interactive exam</p>') +
+            '<h1 class="exam-title" dir="' + dirOf(exam.title) + '">' + esc(exam.title || 'Untitled exam') + '</h1>' +
             '<p class="exam-sub">' + esc(facts.join(' \u00B7 ')) + '</p>' +
             '<ul class="exam-points">' +
               '<li>' + icon('check') + '<span>Answer at your own pace and go back any time.</span></li>' +
@@ -168,16 +175,16 @@
       var total = qs.length;
       var pct = Math.round(((st.i) / total) * 100);
       var body = '';
-      var promptDir = AR_RE_TEST(q.prompt) ? ' dir="rtl"' : ' dir="auto"';
+      var promptDir = ' dir="' + dirOf(q.prompt) + '"';
 
       if (q.type === 'mcq' || q.type === 'tf') {
         body = '<div class="choices" role="radiogroup" aria-label="Answer choices">' +
           q.choices.map(function (c, ci) {
             var checked = st.answers[st.i] === ci;
-            return '<label class="choice' + (checked ? ' is-selected' : '') + '" data-choice="' + ci + '">' +
+            return '<label class="choice' + (checked ? ' is-selected' : '') + '" dir="' + dirOf(c) + '" data-choice="' + ci + '">' +
               '<input type="radio" name="answer" value="' + ci + '"' + (checked ? ' checked' : '') + '>' +
               '<span class="choice-mark" aria-hidden="true">' + LETTERS[ci] + '</span>' +
-              '<span class="choice-text" dir="auto">' + nl2br(c) + '</span>' +
+              '<span class="choice-text">' + nl2br(c) + '</span>' +
             '</label>';
           }).join('') + '</div>';
       } else if (q.type === 'fill') {
@@ -256,15 +263,15 @@
       var essayBlock = '';
 
       if (q.type === 'mcq' || q.type === 'tf') {
-        var yours = (a === null || a === undefined) ? '<em class="muted">Not answered</em>' : '<span dir="auto">' + nl2br(q.choices[a]) + '</span>';
+        var yours = (a === null || a === undefined) ? '<em class="muted">Not answered</em>' : '<span dir="' + dirOf(q.choices[a]) + '">' + nl2br(q.choices[a]) + '</span>';
         rows = '<div class="review-row"><span class="review-label">Your answer</span><span class="review-value">' + yours + '</span></div>' +
           '<div class="review-row"><span class="review-label">Correct answer</span><span class="review-value is-correct-answer" dir="auto">' + nl2br(q.choices[q.answer]) + '</span></div>';
       } else if (q.type === 'fill') {
-        var yf = (a === null || String(a).trim() === '') ? '<em class="muted">Not answered</em>' : '<span dir="auto">' + esc(a) + '</span>';
+        var yf = (a === null || String(a).trim() === '') ? '<em class="muted">Not answered</em>' : '<span dir="' + dirOf(a) + '">' + esc(a) + '</span>';
         rows = '<div class="review-row"><span class="review-label">Your answer</span><span class="review-value">' + yf + '</span></div>' +
           '<div class="review-row"><span class="review-label">Accepted answer</span><span class="review-value is-correct-answer" dir="auto">' + esc((q.accepted || []).join(' / ')) + '</span></div>';
       } else {
-        var ye = (a === null || String(a).trim() === '') ? '<em class="muted">Not answered</em>' : '<span dir="auto">' + nl2br(a) + '</span>';
+        var ye = (a === null || String(a).trim() === '') ? '<em class="muted">Not answered</em>' : '<span dir="' + dirOf(a) + '">' + nl2br(a) + '</span>';
         rows = '<div class="review-row"><span class="review-label">Your answer</span><span class="review-value">' + ye + '</span></div>' +
           (q.model ? '<div class="review-row"><span class="review-label">Model answer</span><span class="review-value is-correct-answer" dir="auto">' + nl2br(q.model) + '</span></div>' : '');
         var mark = st.self[i];
@@ -276,7 +283,7 @@
         '</div>';
       }
 
-      var explain = q.explain ? '<p class="review-explain" dir="auto"><strong>Why:</strong> ' + nl2br(q.explain) + '</p>' : '';
+      var explain = q.explain ? '<p class="review-explain" dir="' + dirOf(q.explain) + '"><strong>Why:</strong> ' + nl2br(q.explain) + '</p>' : '';
 
       return '<li class="review-item ' + (ok ? 'is-correct' : 'is-wrong') + '" data-item="' + i + '">' +
         '<div class="review-head">' +
@@ -284,7 +291,7 @@
           '<span class="review-num">Question ' + (i + 1) + '</span>' +
           '<span class="badge badge-quiet">' + typeLabel(q) + '</span>' +
         '</div>' +
-        '<p class="review-prompt" dir="auto">' + nl2br(q.prompt) + '</p>' +
+        '<p class="review-prompt" dir="' + dirOf(q.prompt) + '">' + nl2br(q.prompt) + '</p>' +
         rows + explain + essayBlock +
       '</li>';
     }
