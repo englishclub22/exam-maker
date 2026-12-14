@@ -40,7 +40,7 @@
 
   function $(id) { return document.getElementById(id); }
 
-  var IDS = ['paste-area', 'convert-status', 'btn-convert', 'file-input', 'exam-title', 'exam-subject', 'exam-grade',
+  var IDS = ['paste-area', 'convert-status', 'btn-convert', 'file-input', 'ocr-lang', 'ocr-progress', 'ocr-bar', 'ocr-status', 'exam-title', 'exam-subject', 'exam-grade',
     'exam-timer', 'questions-text', 'btn-format', 'format-help', 'issues', 'preview-list', 'status-pill', 'btn-share',
     'share-result', 'share-url', 'share-hint', 'btn-download', 'download-hint', 'btn-preview', 'player-modal',
     'player-root', 'player-name', 'btn-close-player', 'student-root', 'toast', 'btn-clear', 'btn-json-open',
@@ -108,6 +108,9 @@
         (i.level === 'error' ? ICON_ALERT : ICON_ALERT) +
         '<span>' + esc(i.message) + '</span></div>';
     });
+    if (errors.length) {
+      html += '<div class="issue is-note"><span>Questions with a problem stay out of the preview until you fix them in the editor.</span></div>';
+    }
     if (!html && questionCount) {
       html = '<div class="issue is-ok">' + ICON_OK + '<span>Everything reads cleanly. Preview it, then share.</span></div>';
     }
@@ -221,6 +224,7 @@
 
   function applyConverted(res, opts) {
     opts = opts || {};
+    var note = opts.note ? String(opts.note).replace(/\s+$/, '') + ' ' : '';
     var exam = res.exam;
     els['questions-text'].value = ExamParser.toText(exam);
     if (opts.force || !els['exam-title'].value.trim()) els['exam-title'].value = exam.title || '';
@@ -231,7 +235,7 @@
     var ready = res.stats ? res.stats.withAnswer : 0;
     var errors = counts(fresh.issues).errors;
     setConvertStatus(
-      'Found ' + found + (found === 1 ? ' question' : ' questions') + '. ' +
+      note + 'Found ' + found + (found === 1 ? ' question' : ' questions') + '. ' +
       (ready ? ready + ' with an answer' : 'no answers yet') +
       (errors ? '. ' + errors + (errors === 1 ? ' needs' : ' need') + ' your check below.' : '. Nothing to fix.'),
       errors ? 'error' : 'ok'
@@ -239,7 +243,7 @@
     return found;
   }
 
-  function convertPaste() {
+  function convertPaste(note) {
     var raw = els['paste-area'].value.trim();
     if (!raw) {
       setConvertStatus('Paste your worksheet first, or press "Use the sample paper".', 'error');
@@ -251,7 +255,7 @@
       setConvertStatus(res.issues.length ? res.issues[0].message : 'No questions were found in that text.', 'error');
       return;
     }
-    applyConverted(res);
+    applyConverted(res, { note: note });
     document.getElementById('edit').scrollIntoView({ behavior: 'smooth', block: 'start' });
     toast('Converted. Check the questions below.');
   }
@@ -306,55 +310,197 @@
     }).filter(function (s) { return s.trim().length; }).join('\n');
   }
 
-  async function pdfToText(file) {
+  async function openPdf(file) {
     if (!window.pdfjsLib) await loadScript(PDFJS_URL);
     var lib = window.pdfjsLib;
     if (!lib) throw new Error('the PDF reader could not be loaded');
     lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
     var buffer = await file.arrayBuffer();
-    var doc = await lib.getDocument({ data: new Uint8Array(buffer) }).promise;
-    var pages = [];
-    for (var p = 1; p <= doc.numPages; p++) {
-      var page = await doc.getPage(p);
-      var content = await page.getTextContent();
-      pages.push(itemsToLines(content.items));
-    }
-    return pages.join('\n\n');
+    return lib.getDocument({ data: new Uint8Array(buffer) }).promise;
   }
 
-  async function handleFile(file) {
-    if (!file) return;
-    if (file.size > 25 * 1024 * 1024) {
-      setConvertStatus('That file is larger than 25 MB. Try a smaller one, or paste the text.', 'error');
+  async function pageText(page) {
+    var content = await page.getTextContent();
+    return itemsToLines(content.items);
+  }
+
+  async function renderPage(page) {
+    var base = page.getViewport({ scale: 1 });
+    var width = base.width || 1000;
+    var scale = Math.max(1.5, Math.min(2.4, 1700 / width));
+    var viewport = page.getViewport({ scale: scale });
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+    return canvas;
+  }
+
+  function letterCount(s) {
+    return (String(s || '').match(/[A-Za-z\u0600-\u06FF]/g) || []).length;
+  }
+
+  /* ---------- progress ---------- */
+
+  function showProgress(overall, text) {
+    if (!els['ocr-progress']) return;
+    els['ocr-progress'].hidden = false;
+    els['ocr-bar'].style.width = Math.round(Math.max(0.03, Math.min(1, overall || 0)) * 100) + '%';
+    if (text) els['ocr-status'].textContent = text;
+  }
+
+  function hideProgress() {
+    if (!els['ocr-progress']) return;
+    els['ocr-progress'].hidden = true;
+    els['ocr-bar'].style.width = '0%';
+    els['ocr-status'].textContent = '';
+  }
+
+  function ocrLine(e, label) {
+    if (e.phase === 'loading') return 'Loading the text reader (first time only)…';
+    if (e.phase === 'probe') return 'Reading ' + label + ' to pick the language…';
+    if (e.phase === 'page-done') return 'Read ' + label + '.';
+    return 'Reading ' + label + '… ' + Math.round((e.progress || 0) * 100) + '%';
+  }
+
+  var jobLang = 'auto';
+
+  async function ocrSources(sources, label) {
+    var res = await ExamOcr.read(sources, {
+      lang: jobLang,
+      onProgress: function (e) { showProgress(e.overall, ocrLine(e, label)); }
+    });
+    if (jobLang === 'auto' && res.langs) {
+      jobLang = String(res.langs).indexOf('ara') > -1 ? 'both' : 'en';
+    }
+    return res;
+  }
+
+  /* A PDF page with real text is read directly. A page that is only a picture
+     (a scan or a photo saved as PDF) is rendered and read with OCR. */
+  async function pdfPiece(file) {
+    var doc = await openPdf(file);
+    var pages = [];
+    var confs = [];
+    var usedOcr = false;
+    var repaired = 0;
+    for (var p = 1; p <= doc.numPages; p++) {
+      var page = await doc.getPage(p);
+      var text = await pageText(page);
+      if (letterCount(text) >= 40) {
+        pages.push(text);
+        showProgress(p / doc.numPages, 'Page ' + p + ' of ' + doc.numPages + ' has text.');
+        continue;
+      }
+      showProgress(p / doc.numPages, 'Page ' + p + ' of ' + doc.numPages + ' is a scan. Reading the picture…');
+      var canvas = await renderPage(page);
+      var res = await ocrSources([canvas], 'page ' + p + ' of ' + doc.numPages);
+      usedOcr = true;
+      confs.push(res.confidence);
+      repaired += res.repaired || 0;
+      pages.push(res.text);
+    }
+    return {
+      text: pages.join('\n\n'),
+      ocr: usedOcr,
+      repaired: repaired,
+      confidence: confs.length ? Math.round(confs.reduce(function (a, b) { return a + b; }, 0) / confs.length) : 0
+    };
+  }
+
+  function ocrNote(pages, confidence, repaired) {
+    var note = 'Read ' + (pages === 1 ? 'the picture' : pages + ' pictures') + ' with OCR' +
+      (confidence ? ' (about ' + confidence + '% confident)' : '') + '.';
+    if (repaired >= 2) {
+      note += ' The question numbers were hard to read, so they were put back in order.';
+    }
+    if (confidence && confidence < 72) {
+      note += ' The text came out rough, so read the questions over and fix the words in the editor before you share.';
+    }
+    return note;
+  }
+
+  async function handleFiles(files) {
+    var list = Array.prototype.slice.call(files || []).filter(Boolean);
+    if (!list.length) return;
+    var totalBytes = list.reduce(function (n, f) { return n + (f.size || 0); }, 0);
+    if (totalBytes > 60 * 1024 * 1024) {
+      setConvertStatus('Those files add up to more than 60 MB. Try smaller ones, or paste the text.', 'error');
+      els['file-input'].value = '';
       return;
     }
-    var name = (file.name || '').toLowerCase();
-    var isPdf = file.type === 'application/pdf' || /\.pdf$/.test(name);
+
+    jobLang = (els['ocr-lang'] && els['ocr-lang'].value) || 'auto';
+    var pieces = [];
+    var confs = [];
+    var repaired = 0;
+    var usedOcr = false;
+    var pictureCount = 0;
+
     try {
-      var text;
-      if (isPdf) {
-        setConvertStatus('Reading the PDF in your browser…', '');
-        text = await pdfToText(file);
-      } else {
-        text = await file.text();
+      for (var i = 0; i < list.length; i++) {
+        var file = list[i];
+        var name = String(file.name || '').toLowerCase();
+        var isPdf = file.type === 'application/pdf' || /\.pdf$/.test(name);
+        var isText = !isPdf && (file.type.indexOf('text/') === 0 || /\.(txt|text|csv|md)$/.test(name));
+
+        if (isText) {
+          setConvertStatus('Reading ' + (file.name || 'the file') + '…', '');
+          pieces.push(await file.text());
+          continue;
+        }
+
+        if (isPdf) {
+          setConvertStatus('Opening the PDF in your browser…', '');
+          showProgress(0.02, 'Opening ' + (file.name || 'the PDF') + '…');
+          var pdf = await pdfPiece(file);
+          if (pdf.ocr) { usedOcr = true; repaired += pdf.repaired || 0; if (pdf.confidence) confs.push(pdf.confidence); }
+          pieces.push(pdf.text);
+          continue;
+        }
+
+        pictureCount++;
+        var label = list.length > 1 ? 'picture ' + (i + 1) + ' of ' + list.length : 'the picture';
+        showProgress(0.02, 'Opening ' + (file.name || label) + '…');
+        var res = await ocrSources([file], label);
+        usedOcr = true;
+        confs.push(res.confidence);
+        repaired += res.repaired || 0;
+        pieces.push(res.text);
       }
-      if (!text || !text.trim()) {
-        setConvertStatus('No text was found in that file. If it is a scan or a photo, the text has to be typed or copied instead.', 'error');
-        return;
-      }
-      els['paste-area'].value = text;
-      setConvertStatus('Read ' + (isPdf ? 'the PDF' : 'the file') + '. Converting…', 'ok');
-      convertPaste();
     } catch (e) {
+      hideProgress();
+      els['file-input'].value = '';
       var msg = String(e && e.message || e);
-      if (isPdf) {
-        setConvertStatus('This PDF could not be read here (' + msg + '). If it is a scan or a photo, copy the text instead.', 'error');
+      if (/could not be downloaded|could not be loaded|did not start/i.test(msg)) {
+        setConvertStatus('The text reader could not be downloaded (' + msg + '). Check your connection and try again, or paste the text.', 'error');
+      } else if (/picture could not be opened/i.test(msg)) {
+        setConvertStatus('That picture could not be opened. Try a JPG or PNG, or paste the text.', 'error');
       } else {
         setConvertStatus('That file could not be read: ' + msg, 'error');
       }
-    } finally {
-      els['file-input'].value = '';
+      return;
     }
+
+    hideProgress();
+    els['file-input'].value = '';
+
+    var text = pieces.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (!text) {
+      setConvertStatus(usedOcr
+        ? 'No words were found in that picture. Take the photo again in better light, straight above the page, or paste the text.'
+        : 'No text was found in that file. If it is a scan or a photo, upload the picture itself instead.', 'error');
+      return;
+    }
+
+    els['paste-area'].value = text;
+    var confidence = confs.length ? Math.round(confs.reduce(function (a, b) { return a + b; }, 0) / confs.length) : 0;
+    var note = usedOcr ? ocrNote(Math.max(1, pictureCount || confs.length), confidence, repaired) : '';
+    setConvertStatus((note ? note + ' ' : '') + 'Converting…', 'ok');
+    convertPaste(note);
   }
 
   /* ---------- link packing ---------- */
@@ -556,7 +702,7 @@
     });
 
     els['file-input'].addEventListener('change', function (e) {
-      handleFile(e.target.files && e.target.files[0]);
+      handleFiles(e.target.files);
     });
 
     els['questions-text'].addEventListener('input', scheduleRefresh);
