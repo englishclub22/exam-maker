@@ -2,20 +2,22 @@
 
 Turn any worksheet into an interactive quiz that students answer on their phone.
 
-Paste the text of a paper — from Word, Google Docs, or a PDF with selectable text — and PaperQuiz
-finds the questions, the choices, the true-or-false lines and the answer key, then builds a quiz
-with a score and a review of every answer.
+Paste the text of a paper — from Word, Google Docs, or a PDF — or upload a photo of the paper, and
+PaperQuiz finds the questions, the choices, the true-or-false lines and the answer key, then builds a
+quiz with a score and a review of every answer. Photos and scans are read with OCR inside the
+browser.
 
 Live: **https://englishclub22.github.io/exam-maker/**
 
 - Free, no account, no ads, no analytics.
 - Works on any phone, tablet or laptop, in English or Arabic (right to left is automatic).
+- Photos and scanned pages are read with OCR in the browser: no server, no API key, no upload.
 - Two ways to share: a link that carries the whole quiz, or one offline HTML file.
 - Nothing is uploaded. The conversion runs in the browser and the quiz lives in the link.
 
 ## How it works
 
-1. **Paste** the worksheet. The converter reads numbered questions (`1.`, `2)`, `Q1:`), choice
+1. **Paste or photograph** the worksheet. The converter reads numbered questions (`1.`, `2)`, `Q1:`), choice
    letters (`A)`, `b.`, `(c)`, `أ)`, `ب)`), inline choice rows, true-or-false statements, fill-in-the-blank
    lines, and an answer key at the end (`ANSWER KEY`, `Answers`, `نموذج الإجابة`).
 2. **Check** the result in the plain-text editor. Anything the converter could not read is listed in
@@ -23,7 +25,26 @@ Live: **https://englishclub22.github.io/exam-maker/**
 3. **Share** the link or download the offline file.
 
 PDF text extraction uses [pdf.js](https://mozilla.github.io/pdf.js/), loaded from a CDN only when a
-teacher chooses a PDF. Everything else is served from this repository.
+teacher chooses a PDF. Photos and scans use [Tesseract.js](https://tesseract.projectnaptha.com/), also
+loaded from a CDN, and only when a teacher uploads a picture or a PDF without a text layer. Everything
+else is served from this repository.
+
+## Photos and scans
+
+Upload a JPG, PNG or WebP photo of the paper, or a PDF that is only a scan, and the text is read in
+the browser with OCR:
+
+- **Language.** `Detect it for me` reads the page with English first; if that comes back weak it tries
+  Arabic on the same page and keeps whichever pass read it better. Arabic, English and
+  Arabic-and-English can also be chosen by hand.
+- **Scanned PDFs.** Each page is tried for real text first. A page that is only a picture is rendered
+  and read with OCR, so a mixed PDF works too.
+- **Progress.** A bar shows the page being read, and the language data downloads only the first time
+  (a few MB, then cached by the browser).
+- **Accuracy.** OCR is not perfect: a clean scan or a straight, well-lit photo reads best. Arabic
+  question numbers are the weakest part, so when they come back garbled they are put back in order
+  and the page says so. Everything lands in the editor, which is where the teacher fixes what OCR
+  could not read.
 
 ## The question format
 
@@ -68,14 +89,15 @@ Alternative spellings for short answers are separated by `|`.
 ```
 index.html      the page: converter, editor, share, and the student view
 auto.js         reads pasted paper text and answer keys
+ocr.js          reads photos and scanned pages with Tesseract.js
 parser.js       reads the plain-text question format
 player.js       the quiz itself: progress, scoring, review, retry, timer
 editor.js       the page logic: conversion, preview, link, offline file, PDF
 styles.css      all styling, shared by the page and the exported file
 ```
 
-Everything is plain HTML, CSS and JavaScript. No build step, no framework, no dependencies
-except pdf.js, which is loaded from a CDN only when a teacher uploads a PDF.
+Everything is plain HTML, CSS and JavaScript. No build step, no framework, no dependencies except
+pdf.js and Tesseract.js, which are loaded from a CDN only when a teacher uploads a PDF or a photo.
 
 ## Sharing a link
 
