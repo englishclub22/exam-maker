@@ -9,6 +9,10 @@ browser.
 
 Live: **https://englishclub22.github.io/exam-maker/**
 
+![Paste the paper, get a quiz students answer on their phone](screenshot-paperquiz.png)
+
+![The plain-text editor on the left, the live preview on the right](screenshot-editor.png)
+
 - Free, no account, no ads, no analytics.
 - Works on any phone, tablet or laptop, in English or Arabic (right to left is automatic).
 - Photos and scanned pages are read with OCR in the browser: no server, no API key, no upload.
@@ -18,10 +22,10 @@ Live: **https://englishclub22.github.io/exam-maker/**
 ## How it works
 
 1. **Paste or photograph** the worksheet. The converter reads numbered questions (`1.`, `2)`, `Q1:`), choice
-   letters (`A)`, `b.`, `(c)`, `أ)`, `ب)`), inline choice rows, true-or-false statements, fill-in-the-blank
-   lines, and an answer key at the end (`ANSWER KEY`, `Answers`, `نموذج الإجابة`).
+ letters (`A)`, `b.`, `(c)`, `أ)`, `ب)`), inline choice rows, true-or-false statements, fill-in-the-blank
+ lines, and an answer key at the end (`ANSWER KEY`, `Answers`, `نموذج الإجابة`).
 2. **Check** the result in the plain-text editor. Anything the converter could not read is listed in
-   plain words next to a live preview.
+ plain words next to a live preview.
 3. **Share** the link or download the offline file.
 
 PDF text extraction uses [pdf.js](https://mozilla.github.io/pdf.js/), loaded from a CDN only when a
@@ -35,16 +39,16 @@ Upload a JPG, PNG or WebP photo of the paper, or a PDF that is only a scan, and 
 the browser with OCR:
 
 - **Language.** `Detect it for me` reads the page with English first; if that comes back weak it tries
-  Arabic on the same page and keeps whichever pass read it better. Arabic, English and
-  Arabic-and-English can also be chosen by hand.
+ Arabic on the same page and keeps whichever pass read it better. Arabic, English and
+ Arabic-and-English can also be chosen by hand.
 - **Scanned PDFs.** Each page is tried for real text first. A page that is only a picture is rendered
-  and read with OCR, so a mixed PDF works too.
+ and read with OCR, so a mixed PDF works too.
 - **Progress.** A bar shows the page being read, and the language data downloads only the first time
-  (a few MB, then cached by the browser).
+ (a few MB, then cached by the browser).
 - **Accuracy.** OCR is not perfect: a clean scan or a straight, well-lit photo reads best. Arabic
-  question numbers are the weakest part, so when they come back garbled they are put back in order
-  and the page says so. Everything lands in the editor, which is where the teacher fixes what OCR
-  could not read.
+ question numbers are the weakest part, so when they come back garbled they are put back in order
+ and the page says so. Everything lands in the editor, which is where the teacher fixes what OCR
+ could not read.
 
 ## The question format
 
@@ -127,3 +131,8 @@ Then open http://localhost:8000/.
 Current Chrome, Safari, Edge and Firefox on phone and desktop. Link compression uses
 `CompressionStream`, which every browser released since 2023 supports; older browsers fall back to
 uncompressed links.
+
+## Using it in your classroom
+
+Free for teachers, and the code is open for educational use: run it as it is, translate the
+interface, or change the format for your own papers.
