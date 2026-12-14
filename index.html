@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PaperQuiz — turn any worksheet into an interactive quiz</title>
-<meta name="description" content="Paste a worksheet from Word or a PDF and get an interactive quiz link. Free, no sign-up, works on any phone, in English or Arabic.">
+<meta name="description" content="Paste a worksheet, upload a PDF, or photograph the paper: PaperQuiz turns it into an interactive quiz link. OCR runs in the browser. Free, no sign-up, English and Arabic.">
 <meta name="theme-color" content="#0f7a5f">
 <meta property="og:title" content="PaperQuiz — turn any worksheet into an interactive quiz">
 <meta property="og:description" content="Paste your paper, get a quiz link students can answer on their phone, with a score and the correct answers.">
@@ -43,6 +43,7 @@
       </div>
       <ul class="hero-points">
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6.5L9.2 17.3 4 12.1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>English and Arabic, right to left included</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6.5L9.2 17.3 4 12.1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Photos and scans read with OCR, on your device</li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6.5L9.2 17.3 4 12.1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>No accounts, no ads, no analytics</li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6.5L9.2 17.3 4 12.1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Works offline once it is downloaded</li>
       </ul>
@@ -87,8 +88,8 @@ ANSWER KEY
       <div class="step-head">
         <span class="step-num" aria-hidden="true">1</span>
         <div>
-          <h2>Paste the paper</h2>
-          <p>Copy the questions from Word, Google Docs, or a PDF with selectable text. Put the answer key at the end, exactly as it is.</p>
+          <h2>Paste the paper, or photograph it</h2>
+          <p>Copy the questions from Word, Google Docs, or a PDF. Or upload a photo of the paper &mdash; the text is read in your browser. Put the answer key at the end, exactly as it is.</p>
         </div>
       </div>
       <div class="panel">
@@ -108,11 +109,25 @@ ANSWER KEY
           <button class="btn btn-primary" type="button" id="btn-convert">Convert to a quiz</button>
           <button class="btn btn-quiet" type="button" data-sample>Use the sample paper</button>
           <label class="btn btn-quiet file-btn">
-            <span>Upload a PDF or text file</span>
-            <input type="file" id="file-input" accept=".pdf,.txt,.text,text/plain,application/pdf" hidden>
+            <span>Upload a file</span>
+            <input type="file" id="file-input" accept=".pdf,.txt,.text,image/jpeg,image/png,image/webp,image/heic,image/bmp,application/pdf,text/plain" multiple hidden>
           </label>
         </div>
+        <div class="ocr-row">
+          <label class="ocr-label" for="ocr-lang">Language in a photo or scan</label>
+          <select class="input ocr-select" id="ocr-lang">
+            <option value="auto" selected>Detect it for me</option>
+            <option value="en">English</option>
+            <option value="ar">Arabic</option>
+            <option value="both">Arabic and English</option>
+          </select>
+        </div>
+        <div class="ocr-progress" id="ocr-progress" hidden>
+          <div class="ocr-bar"><span id="ocr-bar"></span></div>
+          <p class="ocr-status" id="ocr-status" role="status" aria-live="polite"></p>
+        </div>
         <p class="hint" id="convert-status" role="status" aria-live="polite">Nothing is uploaded. The conversion runs in your browser.</p>
+        <p class="field-hint">PDF, photo of the paper (JPG, PNG, WebP) or a text file. Photos and scans are read with OCR, right here in the browser.</p>
       </div>
     </div>
   </section>
@@ -245,7 +260,7 @@ ANSWER KEY
         <div class="card">
           <span class="card-num" aria-hidden="true">1</span>
           <h3>Paste</h3>
-          <p>Word, Google Docs, or a PDF with real text in it. The converter finds the numbers, the choices, the true-or-false lines and the answer key.</p>
+          <p>Word, Google Docs, a PDF, or a photo of the paper. Scans and photos are read with OCR in the browser, then the converter finds the numbers, the choices, the true-or-false lines and the answer key.</p>
         </div>
         <div class="card">
           <span class="card-num" aria-hidden="true">2</span>
@@ -322,6 +337,7 @@ ANSWER KEY
 
 <script src="parser.js"></script>
 <script src="auto.js"></script>
+<script src="ocr.js"></script>
 <script src="player.js"></script>
 <script src="editor.js"></script>
 </body>
