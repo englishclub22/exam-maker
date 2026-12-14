@@ -445,7 +445,8 @@
         var file = list[i];
         var name = String(file.name || '').toLowerCase();
         var isPdf = file.type === 'application/pdf' || /\.pdf$/.test(name);
-        var isText = !isPdf && (file.type.indexOf('text/') === 0 || /\.(txt|text|csv|md)$/.test(name));
+        var isImage = /^image\//.test(file.type || '') || /\.(jpe?g|jfif|png|webp|heic|heif|bmp|gif|tiff?)$/.test(name);
+        var isText = !isPdf && !isImage && (/^text\//.test(file.type || '') || /\.(txt|text|csv|md|json)$/.test(name));
 
         if (isText) {
           setConvertStatus('Reading ' + (file.name || 'the file') + '…', '');
